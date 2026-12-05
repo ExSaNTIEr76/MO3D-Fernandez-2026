@@ -1,188 +1,62 @@
 using UnityEngine;
 using UnityEngine.UI;
-using TMPro;
 
 public class CameraSwitch : MonoBehaviour
 {
-    [Header("Cámaras")]
     public Camera mainCamera;
     public Camera secondaryCamera;
 
-    [Header("Botones")]
     public Button switchCameraButton;
     public Button movePositionButton;
 
-    [Header("Dirección")]
-    public TMP_Text directionText;
-
-    [Header("Marcadores")]
-    public Transform markerSouth;
-    public Transform markerEast;
-    public Transform markerNorth;
-    public Transform markerWest;
-
     private Transform[] cameraMarkers;
-    private string[] directionNames =
-    {
-        "South",
-        "East",
-        "North",
-        "West"
-    };
-
     private int currentMarkerIndex = 0;
-
 
     void Start()
     {
-        // Organiza los marcadores en sentido antihorario.
-        cameraMarkers = new Transform[]
+        // Buscar todos los marcadores en la escena
+        GameObject[] markers = GameObject.FindGameObjectsWithTag("CameraMarker");
+        cameraMarkers = new Transform[markers.Length];
+        for (int i = 0; i < markers.Length; i++)
         {
-            markerSouth,
-            markerEast,
-            markerNorth,
-            markerWest
-        };
-
-        // Configura los botones.
-        if ( switchCameraButton != null )
-        {
-            switchCameraButton.onClick.AddListener(SwitchCamera);
+            cameraMarkers[i] = markers[i].transform;
         }
 
-        if ( movePositionButton != null )
+        // Configurar botones
+        switchCameraButton.onClick.AddListener(SwitchCamera);
+        movePositionButton.onClick.AddListener(MoveCameraToNextMarker);
+
+        // Configurar posición inicial de la cámara secundaria
+        if (secondaryCamera != null && cameraMarkers.Length > 0)
         {
-            movePositionButton.onClick.AddListener(MoveCameraToNextMarker);
+            secondaryCamera.transform.position = cameraMarkers[0].position;
+            secondaryCamera.transform.rotation = cameraMarkers[0].rotation;
         }
 
-        // Valida las referencias necesarias.
-        if ( mainCamera == null || secondaryCamera == null )
-        {
-            Debug.LogError("CameraSwitch: faltan referencias a las cámaras.");
-            return;
-        }
-
-        if ( !AreMarkersValid() )
-        {
-            Debug.LogError("CameraSwitch: uno o más marcadores no están asignados.");
-            return;
-        }
-
-        // Posiciona inicialmente la cámara secundaria en SOUTH.
-        currentMarkerIndex = 0;
-        SetSecondaryCameraPosition();
-
-        // Establece el estado inicial de las cámaras y los botones.
         UpdateCameraState();
     }
-
 
     void SwitchCamera()
     {
-        if ( mainCamera == null || secondaryCamera == null )
-        {
-            return;
-        }
-
-        bool useSecondaryCamera = !secondaryCamera.enabled;
-
-        mainCamera.enabled = !useSecondaryCamera;
-        secondaryCamera.enabled = useSecondaryCamera;
-
-        UpdateCameraState();
+        mainCamera.enabled = !mainCamera.enabled;
+        secondaryCamera.enabled = !secondaryCamera.enabled;
     }
-
 
     void MoveCameraToNextMarker()
     {
-        if ( secondaryCamera == null || !secondaryCamera.enabled )
-        {
-            return;
-        }
+        if (cameraMarkers.Length == 0 || secondaryCamera == null) return;
 
-        if ( !AreMarkersValid() )
-        {
-            return;
-        }
+        // Incrementar índice
+        currentMarkerIndex = (currentMarkerIndex + 1) % cameraMarkers.Length;
 
-        // Avanza al siguiente marcador.
-        currentMarkerIndex = ( currentMarkerIndex + 1 ) % cameraMarkers.Length;
-
-        SetSecondaryCameraPosition();
+        // Mover cámara secundaria
+        secondaryCamera.transform.position = cameraMarkers[currentMarkerIndex].position;
+        secondaryCamera.transform.rotation = cameraMarkers[currentMarkerIndex].rotation;
     }
-
-
-    void SetSecondaryCameraPosition()
-    {
-        Transform currentMarker = cameraMarkers[currentMarkerIndex];
-
-        // Actualiza la posición y rotación de la cámara secundaria.
-        secondaryCamera.transform.position = currentMarker.position;
-        secondaryCamera.transform.rotation = currentMarker.rotation;
-
-        // Actualiza el texto con la dirección actual.
-        if ( directionText != null )
-        {
-            directionText.text = directionNames[currentMarkerIndex];
-        }
-    }
-
 
     void UpdateCameraState()
     {
-        if ( mainCamera == null || secondaryCamera == null )
-        {
-            return;
-        }
-
-        bool useSecondaryCamera = secondaryCamera.enabled;
-
-        // Muestra el BOTÓN de movimiento únicamente
-        // cuando la cámara secundaria esté activa.
-        if ( movePositionButton != null )
-        {
-            movePositionButton.gameObject.SetActive(useSecondaryCamera);
-        }
-
-        // Muestra la DIRECCIÓN únicamente cuando
-        // la cámara secundaria esté activa.
-        if ( directionText != null )
-        {
-            directionText.gameObject.SetActive(useSecondaryCamera);
-        }
-    }
-
-
-    bool AreMarkersValid()
-    {
-        if ( cameraMarkers == null || cameraMarkers.Length != 4 )
-        {
-            return false;
-        }
-
-        foreach ( Transform marker in cameraMarkers )
-        {
-            if ( marker == null )
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-
-    void OnDestroy()
-    {
-        // Evitar conservar suscripciones innecesarias.
-        if ( switchCameraButton != null )
-        {
-            switchCameraButton.onClick.RemoveListener(SwitchCamera);
-        }
-
-        if ( movePositionButton != null )
-        {
-            movePositionButton.onClick.RemoveListener(MoveCameraToNextMarker);
-        }
+        mainCamera.enabled = true;
+        secondaryCamera.enabled = false;
     }
 }
